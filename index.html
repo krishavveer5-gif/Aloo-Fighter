@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<style>
+body { margin:0; overflow:hidden; background:black; }
+canvas { display:block; image-rendering: pixelated; }
+.controls {
+  position: fixed;
+  bottom: 10px;
+  width: 100%;
+  display:flex;
+  justify-content:center;
+  gap:6px;
+}
+button {
+  padding:10px;
+  background:#222;
+  color:white;
+  border:none;
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div class="controls">
+  <button id="left">←</button>
+  <button id="right">→</button>
+  <button id="jump">↑</button>
+  <button id="attack">⚔</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+const SCALE = 3;
+
+// PLAYER
+let player = {
+  x:100, y:canvas.height-120,
+  w:48, h:48,
+  vy:0, jumping:false,
+  attacking:false,
+  health:100, score:0
+};
+
+// INPUT
+let keys={left:false,right:false};
+
+document.getElementById("left").ontouchstart=()=>keys.left=true;
+document.getElementById("left").ontouchend=()=>keys.left=false;
+document.getElementById("right").ontouchstart=()=>keys.right=true;
+document.getElementById("right").ontouchend=()=>keys.right=false;
+
+document.getElementById("jump").onclick=()=>{
+  if(!player.jumping){
+    player.vy=-12;
+    player.jumping=true;
+  }
+};
+
+document.getElementById("attack").onclick=()=>{
+  player.attacking=true;
+  setTimeout(()=>player.attacking=false,200);
+};
+
+// ENEMY
+let enemies=[];
+for(let i=0;i<4;i++){
+  enemies.push({x:Math.random()*canvas.width,y:-50,health:30});
+}
+
+// 🥔 PLAYER SPRITE (fixed pixels)
+const aloo = [
+"0001110000000000",
+"0011111000000000",
+"0111111100000000",
+"0110011100000000",
+"0111111100000000",
+"0011111000000000",
+];
+
+// 🧟 ENEMY SPRITE
+const zombie = [
+"0011100",
+"0111110",
+"1101111",
+"1111111",
+"0111110",
+];
+
+// 🎨 DRAW SPRITE
+function drawSprite(sprite,x,y,color){
+  for(let j=0;j<sprite.length;j++){
+    for(let i=0;i<sprite[j].length;i++){
+      if(sprite[j][i]=="1"){
+        ctx.fillStyle=color;
+        ctx.fillRect(x+i*SCALE,y+j*SCALE,SCALE,SCALE);
+      }
+    }
+  }
+}
+
+// LOOP
+function update(){
+  ctx.fillStyle="#222";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // movement
+  if(keys.left) player.x-=4;
+  if(keys.right) player.x+=4;
+
+  // gravity
+  player.y+=player.vy;
+  player.vy+=0.6;
+
+  if(player.y>canvas.height-100){
+    player.y=canvas.height-100;
+    player.jumping=false;
+  }
+
+  drawSprite(aloo,player.x,player.y,"#d9a066");
+
+  // sword
+  if(player.attacking){
+    ctx.fillStyle="white";
+    ctx.fillRect(player.x+40,player.y+10,20,5);
+  }
+
+  // enemies
+  enemies.forEach(e=>{
+    if(e.x<player.x) e.x+=1;
+    else e.x-=1;
+
+    e.y+=2;
+
+    drawSprite(zombie,e.x,e.y,"#6cff6c");
+
+    // collision
+    if(player.x<e.x+40 && player.x+40>e.x &&
+       player.y<e.y+40 && player.y+40>e.y){
+      player.health-=0.2;
+    }
+
+    // attack
+    if(player.attacking &&
+       player.x+60>e.x && player.x<e.x+40){
+      e.health-=5;
+      if(e.health<=0){
